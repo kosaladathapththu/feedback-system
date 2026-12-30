@@ -1,137 +1,11 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  runTransaction,
-  serverTimestamp,
-  updateDoc,
-  where,
-} from "firebase/firestore";
-import { db } from "../firebase/config";
-
-export async function submitFeedback(location, values, reference) {
-  if (!db) {
-    const stored = JSON.parse(
-      localStorage.getItem("supun-preview-feedback") || "[]",
-    );
-    localStorage.setItem(
-      "supun-preview-feedback",
-      JSON.stringify([
-        {
-          feedbackId: reference,
-          locationId: location.code,
-          locationName: location.name,
-          rating: values.rating,
-          categories: values.categories,
-          comment: values.comment.trim(),
-          otherDetail: values.otherDetail?.trim() || "",
-          customerName: values.customerName.trim(),
-          email: values.email.trim(),
-          phone: values.phone.trim(),
-          urgent: values.urgent,
-          status: "open",
-          createdAt: new Date().toISOString(),
-        },
-        ...stored,
-      ]),
-    );
-    return;
-  }
-  const feedbackRef = doc(db, "feedback", reference);
-  await runTransaction(db, async (transaction) => {
-    if ((await transaction.get(feedbackRef)).exists())
-      throw new Error("Reference collision. Please submit again.");
-    transaction.set(feedbackRef, {
-      feedbackId: reference,
-      locationId: location.code,
-      locationName: location.name,
-      zone: location.zone,
-      rating: values.rating,
-      categories: values.categories,
-      comment: values.comment.trim(),
-      otherDetail: values.otherDetail?.trim() || "",
-      customerName: values.customerName.trim(),
-      email: values.email.trim(),
-      phone: values.phone.trim(),
-      urgent: values.urgent,
-      status: "open",
-      assignedTo: null,
-      resolutionNote: null,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      resolvedAt: null,
-    });
-  });
+import {api} from "./api"
+export const submitFeedback=(location,values)=>api("submit",{...values,code:location.code})
+export const getFeedback=()=>api("feedback")
+export const updateFeedback=(id,changes)=>api("update",{id,...changes})
+export function getFeedbackStatus(value){
+ const ref=value.trim().toUpperCase().replaceAll(" ","")
+ return api("track",{reference:ref.startsWith("FB-")?ref:"FB-"+ref})
 }
-
-export async function getFeedback({
-  status = "all",
-  locationCode = "all",
-} = {}) {
-  if (!db) return [];
-  const filters = [];
-  if (status !== "all") filters.push(where("status", "==", status));
-  if (locationCode !== "all")
-    filters.push(where("locationId", "==", locationCode));
-  const snapshot = await getDocs(
-    query(
-      collection(db, "feedback"),
-      ...filters,
-      orderBy("createdAt", "desc"),
-      limit(100),
-    ),
-  );
-  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
-}
-
-export async function updateFeedback(id, changes) {
-  if (!db) {
-    const stored = JSON.parse(
-      localStorage.getItem("supun-preview-feedback") || "[]",
-    );
-    localStorage.setItem(
-      "supun-preview-feedback",
-      JSON.stringify(
-        stored.map((item) =>
-          item.feedbackId === id || item.id === id
-            ? { ...item, ...changes, updatedAt: new Date().toISOString() }
-            : item,
-        ),
-      ),
-    );
-    return;
-  }
-  await updateDoc(doc(db, "feedback", id), {
-    ...changes,
-    updatedAt: serverTimestamp(),
-    ...(changes.status === "resolved" ? { resolvedAt: serverTimestamp() } : {}),
-  });
-}
-
-export async function getFeedbackStatus(reference) {
-  const entered = reference.trim().toUpperCase().replaceAll(" ", "");
-  const value = entered && !entered.startsWith("FB-") ? `FB-${entered}` : entered;
-  if (!value) throw new Error("Enter your feedback reference number.");
-
-  if (!db) {
-    const stored = JSON.parse(
-      localStorage.getItem("supun-preview-feedback") || "[]",
-    );
-    const item = stored.find((feedback) => feedback.feedbackId === value);
-    if (!item) throw new Error("We could not find that feedback reference.");
-    return item;
-  }
-
-  const snapshot = await getDoc(doc(db, "feedbackStatus", value));
-  if (!snapshot.exists())
-    throw new Error("We could not find that feedback reference.");
-  return snapshot.data();
-}
-
 export function createAutoReplyDraft({ feedback, status, comment }) {
   const reference = feedback?.feedbackId || "N/A";
   const locationName = feedback?.locationName || "the property";
@@ -147,7 +21,7 @@ export function createAutoReplyDraft({ feedback, status, comment }) {
 
   const subject = `Feedback ${statusText} - ${reference}`;
   const body = [
-    "This is an automated status update from feedback@supungroup.lk.",
+    "An update from Supun Arcade Guest Care.",
     "",
     `Feedback reference: ${reference}`,
     `Location: ${locationName}`,
@@ -171,7 +45,7 @@ export function createAutoReplyDraft({ feedback, status, comment }) {
 export function openAutoReplyDraft({ feedback, status, comment }) {
   if (typeof window === "undefined") return null;
   const draft = createAutoReplyDraft({ feedback, status, comment });
-  const mailtoLink = `mailto:${draft.to}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
+  const mailtoLink = `mailto:${encodeURIComponent(draft.to)}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
   window.location.href = mailtoLink;
   return draft;
 }

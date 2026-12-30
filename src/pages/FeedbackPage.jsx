@@ -23,7 +23,6 @@ import { getLocationByCode } from "../services/locationService";
 import {
   categoriesByZone,
   getRatingBand,
-  makeReference,
   validateDetails,
 } from "../utils/feedback";
 
@@ -74,6 +73,7 @@ export default function FeedbackPage() {
       live = false;
     };
   }, [code]);
+  useEffect(()=>{window.scrollTo(0,0)},[step]);
   const patch = (update) => setForm((current) => ({ ...current, ...update }));
   const next = () => {
     if (step === 1 && !form.rating)
@@ -95,11 +95,11 @@ export default function FeedbackPage() {
     if (!Object.keys(found).length) setStep((s) => s + 1);
   };
   const send = async () => {
-    const ref = makeReference();
+
     setSubmitting(true);
     setError("");
     try {
-      await submitFeedback(location, form, ref);
+      const ref = await submitFeedback(location, form);
       setReference(ref);
       setTrackingReference(ref);
       setStep(5);
@@ -171,7 +171,7 @@ export default function FeedbackPage() {
     <main className="guest-page">
       <header className="guest-header">
         <Brand />
-        <span>Guest feedback</span>
+        <button className="track-link" onClick={()=>navigate("/track")}><Search size={15}/> Track feedback</button>
       </header>
       <section className="form-card">
         {step < 5 && (
@@ -408,7 +408,7 @@ export default function FeedbackPage() {
             <p className="eyebrow">Feedback received</p>
             <h1>Thank you.</h1>
             <p>Your feedback has been shared with our team.</p>
-            {form.rating <= 3 && (
+            {reference && (
               <div className="reference reference-with-copy">
                 <span>
                   <small>Tracking number</small>
@@ -418,7 +418,7 @@ export default function FeedbackPage() {
                   type="button"
                   aria-label="Copy tracking number"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(reference);
+                    try {await navigator.clipboard.writeText(reference)}catch{window.prompt("Copy your feedback reference",reference);return}
                     setCopied(true);
                     window.setTimeout(() => setCopied(false), 1800);
                   }}
@@ -444,7 +444,7 @@ export default function FeedbackPage() {
                 </span>
               )}
             </div>
-            {form.rating <= 3 && (
+            {reference && (
               <form
                 className="receipt-tracking"
                 onSubmit={(event) => {
@@ -460,7 +460,7 @@ export default function FeedbackPage() {
                     id="receipt-tracking-id"
                     value={trackingReference}
                     onChange={(event) => setTrackingReference(event.target.value.toUpperCase())}
-                    placeholder="FB-482731"
+                    placeholder="FB-A6C912BF8043D712"
                     autoComplete="off"
                     spellCheck="false"
                   />

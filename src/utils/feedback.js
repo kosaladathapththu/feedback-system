@@ -105,12 +105,6 @@ export function getCategoryCounts(feedback = []) {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-export function makeReference() {
-  const value = crypto.getRandomValues(new Uint32Array(1))[0];
-  const code = 100000 + (value % 900000);
-  return `FB-${code}`;
-}
-
 export function validateDetails(values) {
   const errors = {};
   if (values.rating <= 3 && !values.comment.trim())

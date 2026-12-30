@@ -104,7 +104,7 @@ export default function TrackFeedbackPage() {
             aria-label="Feedback reference number"
             value={reference}
             onChange={(event) => setReference(event.target.value.toUpperCase())}
-            placeholder="FB-482731"
+            placeholder="FB-A6C912BF8043D712"
             autoComplete="off"
             spellCheck="false"
           />
@@ -112,7 +112,7 @@ export default function TrackFeedbackPage() {
             <Search size={17} /> {loading ? "Checking..." : "Check status"}
           </button>
         </form>
-        <p className="track-id-hint">Enter the six-digit number shown after submitting, with or without “FB-”.</p>
+        <p className="track-id-hint">Enter the reference shown after submitting, with or without “FB-”.</p>
         {error && <p className="track-error">{error}</p>}
         {feedback && (
           <div className={`status-result ${feedback.status || "open"}`}>

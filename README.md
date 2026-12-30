@@ -1,84 +1,20 @@
-# Supun Feedback Management System
+﻿# Supun Arcade guest experience
 
-Responsive QR-based guest feedback and management application built with React, Vite, Firebase, and Recharts.
+Use Node 24 and a running local MySQL or MariaDB server. From the project root run
 
-## Current increment
-
-- Public route at `/f/:locationCode` resolves an active Firestore location.
-- Four-step, zone-aware, validated feedback form with a private thank-you receipt.
-- Firebase Authentication login and protected `/manage` route.
-- Firestore rules that prevent public feedback reads and validate public submissions.
-- Responsive hospitality design based on the supplied prototype.
-
-## Setup
-
-1. Install Node.js 20 or newer and run `npm install`.
-2. Copy `.env.example` to `.env` and enter the Firebase web-app configuration.
-3. In Firebase Console, enable Email/Password Authentication, Firestore, and Hosting.
-4. Create a location document such as:
-
-```json
-{"code":"APT-401","name":"Apartment 401","zone":"apartment","floor":"4","active":true}
+```sh
+npm ci
+npm ci --prefix server
+npm run db:setup
+npm run build
+npm start
 ```
 
-5. Run `npm run dev`, then open `http://localhost:5173/f/APT-401`.
+Setup uses the local database administrator only to create supun_feedback, tables, 26 initial locations and the application user. Set DB_ADMIN and DB_ADMIN_PASSWORD in your shell if required. Keep the generated .env.mysql.local and .env.admin.local files private. Back them up separately from the repository. The latter contains the initial staff login. Staff passwords in the database are salted scrypt hashes.
 
-## Initial administrator
+- Open http://127.0.0.1:4173/login for staff. Administrators can add managers and change roles. Managers can handle cases and view location QR codes.
+- Open http://127.0.0.1:4173/f/RST-01 for a restaurant survey or /f/APT-401 for an apartment.
+- Guests can copy the private reference and enter it at /track. Case notes are visible to anyone with that reference. Email replies open in the staff member’s mail app.
+- npm run dev runs the Vite development server with the same API. npm test exercises the API against the local database and deletes its own test submission using the setup administrator.
 
-Create the first user in Firebase Authentication. In Firestore, create `users/{uid}` with:
-
-```json
-{"name":"Administrator","email":"admin@example.com","role":"admin","active":true}
-```
-
-The first administrator must be provisioned through the Firebase Console or a trusted Admin SDK script; never expose administrator creation in the public client.
-
-## Build and deployment
-
-Run `npm run build`, then deploy rules and hosting with `firebase deploy --only firestore:rules,hosting`. Use separate Firebase projects and environment files for development and production.
-
-## Automatic email and feedback tracking
-
-Firebase Functions maintain a public, privacy-safe `feedbackStatus` document and
-send email when feedback is received or its status changes. Before deployment:
-
-```bash
-cd functions
-npm install
-cd ..
-firebase functions:secrets:set EMAIL_SMTP_URL
-firebase functions:secrets:set EMAIL_FROM
-```
-
-`EMAIL_SMTP_URL` uses the standard SMTP URL format
-`smtps://USERNAME:PASSWORD@SMTP_HOST:465`. URL-encode special characters in the
-username or password. `EMAIL_FROM` should be a verified sender, for example
-`Supun Arcade <feedback@supungroup.lk>`.
-
-Set the public production URL for links in outgoing messages by adding a
-`functions/.env` file:
-
-```env
-PUBLIC_APP_URL=https://your-domain.example
-```
-
-Deploy with:
-
-```bash
-firebase deploy --only functions,firestore:rules,hosting
-```
-
-## Android and iOS apps
-
-Capacitor packages the same React application as native Android and iOS projects.
-
-1. Install Android Studio for Android builds; install Xcode on a Mac for iOS builds.
-2. Run `npm run mobile:android` to synchronize assets and open Android Studio.
-3. Run `npm run mobile:ios` on macOS to synchronize assets and open Xcode.
-4. After every web change, run `npm run mobile:sync` before testing the native build.
-
-Android APK/AAB packages are built in Android Studio. iOS builds and App Store signing require a Mac with Xcode.
-
-## Data collections
-
-The application uses `users`, `locations`, `feedback`, `notifications`, and `settings`. Timestamps are written with Firebase server timestamps. Notification documents and sequential references should ultimately be produced by trusted Cloud Functions to guarantee delivery and collision-free numbering at production scale.
+The server listens on loopback. For phone access, put the Node server behind an HTTPS reverse proxy and open the dashboard on that public origin before printing QR codes. Static hosting alone cannot run the API. Sessions are in memory for eight hours and expire on restart. Native shells need a hosted app origin before use.

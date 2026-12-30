@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { signOut } from "firebase/auth";
 import {
   Bath,
   BadgeCheck,
@@ -17,9 +16,10 @@ import {
   MessageSquareText,
   Pencil,
   Plus,
+  RefreshCw,
   QrCode,
   Search,
-  ShieldCheck,
+  KeyRound, UserPlus,
   Star,
   TriangleAlert,
   UtensilsCrossed,
@@ -39,7 +39,6 @@ import {
 } from "recharts";
 import Brand from "../components/Brand";
 import LoadingState from "../components/LoadingState";
-import { auth, isFirebaseConfigured } from "../firebase/config";
 import {
   getFeedback,
   openAutoReplyDraft,
@@ -49,36 +48,10 @@ import {
   getLocations,
   getUsers,
   saveLocation,
-  updateUser,
 } from "../services/managementService";
 import { allFeedbackCategories, getCategoryCounts } from "../utils/feedback";
 
-const demoFeedback = [
-  {
-    id: "FB-20260824-0101",
-    feedbackId: "FB-20260824-0101",
-    locationName: "Rooftop Restaurant",
-    locationId: "RST-01",
-    rating: 5,
-    categories: ["Food Taste", "Staff Service"],
-    comment: "Wonderful dinner and attentive service.",
-    status: "open",
-    urgent: false,
-    createdAt: { toDate: () => new Date() },
-  },
-  {
-    id: "FB-20260824-0102",
-    feedbackId: "FB-20260824-0102",
-    locationName: "Apartment 401",
-    locationId: "APT-401",
-    rating: 2,
-    categories: ["Maintenance"],
-    comment: "The air conditioner needs attention.",
-    status: "in_progress",
-    urgent: true,
-    createdAt: { toDate: () => new Date(Date.now() - 86400000) },
-  },
-];
+import {api} from "../services/api"
 const zoneLabels = {
   apartment: "Apartment",
   restaurant: "Restaurant",
@@ -95,62 +68,6 @@ const feedbackLocationZones = [
   { value: "lobbyArea", label: "Lobby Area", icon: DoorOpen },
   { value: "washroom", label: "Washroom", icon: Bath },
 ];
-const apartmentNumbers = [
-  401, 402, 403, 404, 405, 406,
-  501, 502, 503, 504, 505, 506,
-  601, 602, 603, 604, 605, 606,
-  701, 702, 703,
-];
-const demoLocations = [
-  ...apartmentNumbers.map((number) => ({
-    id: `apt-${number}`,
-    code: `APT-${number}`,
-    name: `Apartment ${number}`,
-    zone: "apartment",
-    floor: String(number)[0],
-    active: true,
-  })),
-  {
-    id: "2",
-    code: "RST-01",
-    name: "Rooftop Restaurant",
-    zone: "restaurant",
-    floor: "Roof",
-    active: true,
-  },
-  {
-    id: "3",
-    code: "POOL-01",
-    name: "Swimming Pool",
-    zone: "pool",
-    floor: "Ground",
-    active: true,
-  },
-  {
-    id: "4",
-    code: "HO-01",
-    name: "Head Office",
-    zone: "headOffice",
-    floor: "Ground",
-    active: true,
-  },
-  {
-    id: "5",
-    code: "LOB-01",
-    name: "Lobby Area",
-    zone: "lobbyArea",
-    floor: "Lobby",
-    active: true,
-  },
-  {
-    id: "6",
-    code: "WASH-01",
-    name: "Washroom",
-    zone: "washroom",
-    floor: "Ground",
-    active: true,
-  },
-];
 const zones = [
   { value: "apartment", label: "Apartment" },
   { value: "restaurant", label: "Restaurant" },
@@ -166,10 +83,11 @@ const dateLabel = (v) =>
       ? new Date(v).toLocaleDateString()
       : "Today";
 function Modal({ children, onClose }) {
+ useEffect(()=>{const close=e=>{if(e.key==="Escape")onClose()};window.addEventListener("keydown",close);return ()=>window.removeEventListener("keydown",close)},[onClose])
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <section className="modal" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose}>
+      <section role="dialog" aria-modal="true" className="modal" onMouseDown={(e) => e.stopPropagation()}>
+        <button aria-label="Close" autoFocus className="modal-close" onClick={onClose}>
           <X />
         </button>
         {children}
@@ -189,12 +107,12 @@ function Metric({ label, value, detail, Icon, onClick }) {
     </button>
   );
 }
-export default function DashboardPage() {
+export default function DashboardPage({user:current}) {
   const [tab, setTab] = useState("overview"),
     [feedback, setFeedback] = useState([]),
     [locations, setLocations] = useState([]),
     [users, setUsers] = useState([]),
-    [loading, setLoading] = useState(isFirebaseConfigured),
+    [loading, setLoading] = useState(true),
     [selected, setSelected] = useState(null),
     [locationForm, setLocationForm] = useState(null),
     [search, setSearch] = useState(""),
@@ -248,18 +166,6 @@ export default function DashboardPage() {
     [feedback],
   );
   const load = async () => {
-    if (!isFirebaseConfigured) {
-      const saved = JSON.parse(
-        localStorage.getItem("supun-preview-feedback") || "[]",
-      ).map((item, index) => ({
-        id: item.feedbackId || `preview-${index}`,
-        ...item,
-      }));
-      setFeedback([...saved, ...demoFeedback]);
-      setLocations(demoLocations);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     try {
       const [f, l, u] = await Promise.all([
@@ -331,12 +237,7 @@ export default function DashboardPage() {
       setFeedback((all) =>
         all.map((f) => (f.id === selected.id ? { ...f, ...changes } : f)),
       );
-      setSelected(null);
-      setNotice(
-        isFirebaseConfigured
-          ? "Feedback updated. The guest will be emailed automatically when an address is available."
-          : "Feedback updated in preview mode. Automatic email requires Firebase Functions.",
-      );
+      setSelected(null);setNotice("Update saved to the guest tracking page.");
     } catch (e) {
       setNotice(e.message);
     }
@@ -344,13 +245,7 @@ export default function DashboardPage() {
   const saveLoc = async (e) => {
     e.preventDefault();
     try {
-      if (isFirebaseConfigured) await saveLocation(locationForm);
-      setLocations((all) =>
-        locationForm.id
-          ? all.map((l) => (l.id === locationForm.id ? locationForm : l))
-          : [...all, { ...locationForm, id: crypto.randomUUID() }],
-      );
-      setLocationForm(null);
+      await saveLocation(locationForm);setLocations(await getLocations());setLocationForm(null);
       setNotice("Location saved.");
     } catch (e2) {
       setNotice(e2.message);
@@ -367,9 +262,9 @@ export default function DashboardPage() {
     ["feedback", "Feedback", MessageSquareText],
     ["urgent", "Urgent actions", TriangleAlert],
     ["analytics", "Analytics", ChartNoAxesCombined],
-    ["categories", "Top feedback category", ChartNoAxesCombined],
+    ["categories", "Categories", ChartNoAxesCombined],
     ["locations", "Locations", MapPinned],
-    ["team", "Team", Users],
+    ["team", current.role==="admin"?"Team":"My account", Users],
   ];
   return (
     <main className="dashboard">
@@ -392,20 +287,8 @@ export default function DashboardPage() {
             </button>
           ))}
         </nav>
-        {isFirebaseConfigured && (
-          <button onClick={() => auth && signOut(auth)}>
-            <LogOut />
-            Sign out
-          </button>
-        )}
-      </aside>
+      <button onClick={async()=>{await api("logout");window.location.replace("/login")}}><LogOut/> Sign out</button></aside>
       <section className="dash-main">
-        {!isFirebaseConfigured && (
-          <div className="preview-banner">
-            Preview mode · Add Firebase configuration to use live data and
-            changes.
-          </div>
-        )}
         <header>
           <div>
             <p className="eyebrow">Management portal</p>
@@ -414,10 +297,10 @@ export default function DashboardPage() {
                 ? "Guest experience overview"
                 : tab === "urgent"
                   ? "Urgent actions"
-                : tab[0].toUpperCase() + tab.slice(1)}
+                : tab==="team"&&current.role!=="admin"?"My account": tab[0].toUpperCase() + tab.slice(1)}
             </h1>
           </div>
-          <div className="notification-wrap">
+          <div className="notification-wrap"><button className="icon-button" onClick={load} aria-label="Refresh dashboard" title="Refresh dashboard"><RefreshCw size={18}/></button>
             <button
               className="icon-button notification-button"
               aria-label="Notifications"
@@ -472,7 +355,7 @@ export default function DashboardPage() {
           </div>
         </header>
         {notice && (
-          <div className="notice">
+          <div className="notice" role="status">
             {notice}
             <button onClick={() => setNotice("")}>
               <X size={15} />
@@ -810,10 +693,7 @@ export default function DashboardPage() {
                 Active locations have a QR link guests can scan to submit
                 feedback.
               </p>
-              <button
-                className="primary"
-                onClick={() =>
-                  setLocationForm({
+              <button hidden={!current.canManageLocations} className="primary" onClick={() => setLocationForm({
                     code: "",
                     name: "",
                     zone: "apartment",
@@ -862,11 +742,7 @@ export default function DashboardPage() {
                     <Star />
                     View ratings
                   </button>
-                  <button
-                    className="text-button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setLocationForm(loc);
+                  <button hidden={!current.canManageLocations} className="text-button" onClick={(event)=>{event.stopPropagation();setLocationForm(loc);
                     }}
                   >
                     <Pencil />
@@ -887,70 +763,13 @@ export default function DashboardPage() {
             </div>
           </section>
         )}
-        {tab === "team" && (
-          <section className="panel full">
-            <h2>Team access</h2>
-            <p className="muted">
-              Administrators manage locations and access. Managers can review
-              and resolve feedback.
-            </p>
-            {users.length ? (
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Role</th>
-                    <th>Access</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user) => (
-                    <tr key={user.id}>
-                      <td>{user.name || "—"}</td>
-                      <td>{user.email}</td>
-                      <td>
-                        <select
-                          value={user.role || "manager"}
-                          disabled={!isFirebaseConfigured}
-                          onChange={async (e) => {
-                            await updateUser(user.id, { role: e.target.value });
-                            setUsers((all) =>
-                              all.map((x) =>
-                                x.id === user.id
-                                  ? { ...x, role: e.target.value }
-                                  : x,
-                              ),
-                            );
-                          }}
-                        >
-                          <option value="manager">Manager</option>
-                          <option value="admin">Administrator</option>
-                        </select>
-                      </td>
-                      <td>
-                        <span className="status active-status">
-                          <ShieldCheck /> {user.active ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="empty-copy">
-                No team profiles found. Create a Firebase Auth user and then add
-                its profile in the users collection.
-              </p>
-            )}
-          </section>
-        )}
+        {tab === "team" && <Team current={current} users={users} setUsers={setUsers} notify={setNotice}/>}
       </section>
       {selected && (
         <CaseModal
           item={selected}
           onClose={() => setSelected(null)}
-          onSave={saveCase}
+          onSave={current.canResolve?saveCase:null}
         />
       )}{" "}
       {locationForm && (
@@ -980,7 +799,7 @@ function FeedbackTable({ rows, onSelect }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} onClick={() => onSelect(row)}>
+            <tr key={row.id} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")onSelect(row)}} onClick={() => onSelect(row)}>
               <td>
                 <strong>{row.feedbackId}</strong>
                 {row.urgent && <span className="urgent-tag">Urgent</span>}
@@ -1001,7 +820,7 @@ function FeedbackTable({ rows, onSelect }) {
           {!rows.length && (
             <tr>
               <td colSpan="6" className="empty-copy">
-                No feedback matches this view.
+                No feedback here yet. Check your filters or refresh for new responses.
               </td>
             </tr>
           )}
@@ -1030,7 +849,8 @@ function CaseModal({ item, onClose, onSave }) {
       <p>
         <strong>Categories:</strong> {item.categories?.join(", ")}
       </p>
-      {item.comment && <blockquote>{item.comment}</blockquote>}
+      <p>{[item.customerName,item.email,item.phone].filter(Boolean).join(" · ")}</p><p>{item.otherDetail}</p>{item.comment && <blockquote>{item.comment}</blockquote>}
+      {!onSave?<><p>Status · {item.status.replace("_"," ")}</p><p>{item.resolutionNote}</p><small>Read-only access</small></>:<>
       <label>
         Case status
         <select value={state} onChange={(e) => setState(e.target.value)}>
@@ -1040,7 +860,7 @@ function CaseModal({ item, onClose, onSave }) {
         </select>
       </label>
       <label>
-        Resolution note
+        Team update (visible to guest)
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -1067,7 +887,7 @@ function CaseModal({ item, onClose, onSave }) {
       >
         <MailIcon />
         Open status reply
-      </button>
+      </button></>}
     </Modal>
   );
 }
@@ -1101,7 +921,7 @@ function LocationModal({ value, onClose, onChange, onSave }) {
           Location code
           <input
             required
-            value={value.code}
+            readOnly={Boolean(value.id)} value={value.code}
             onChange={(e) =>
               onChange({ ...value, code: e.target.value.toUpperCase() })
             }
@@ -1142,4 +962,106 @@ function LocationModal({ value, onClose, onChange, onSave }) {
       </form>
     </Modal>
   );
+}
+
+function Team({current,users,setUsers,notify}){
+  const [editing,setEditing]=useState(null)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState("")
+  const admin=current.role==="admin"
+  const [roles,setRoles]=useState([])
+  const [creating,setCreating]=useState(false)
+  useEffect(()=>{
+    if(admin) api("roles").then(setRoles).catch(e=>notify(e.message))
+  },[admin,notify])
+  async function createRole(event){
+    event.preventDefault()
+    const form=new FormData(event.currentTarget)
+    setBusy(true)
+    setError("")
+    try{
+      setRoles(await api("createRole",{name:form.get("name"),canResolve:form.has("resolve"),canManageLocations:form.has("locations")}))
+      setCreating(false)
+      notify("Role created. Select it when adding or editing a user.")
+    }catch(e){setError(e.message)}
+    finally{setBusy(false)}
+  }
+  const me=users.find(u=>u.id===current.id)||current
+  const adding=!editing?.id
+  const self=editing?.id===current.id
+  function open(person){
+    setError("")
+    setEditing(person)
+  }
+  async function save(event){
+    event.preventDefault()
+    const {confirm,...data}=Object.fromEntries(new FormData(event.currentTarget))
+    if(confirm!==data.password) return setError("The new passwords do not match.")
+    setBusy(true)
+    setError("")
+    try{
+      await api(adding?"add":"credentials",{...data,id:editing.id})
+      setEditing(null)
+      notify(adding?"User added.":"Account updated.")
+      setUsers(await getUsers())
+    }catch(issue){
+      setError(issue.message)
+      notify(issue.message)
+    }finally{setBusy(false)}
+  }
+  return <section className="panel full team-panel">
+    <div className="account-bar">
+      <span className="account-avatar">{me.name?.slice(0,1)}</span>
+      <div><small>Signed in as</small><h2>{me.name}</h2><span>{me.email}</span></div>
+      <button className="secondary" onClick={()=>open(me)}><KeyRound size={17}/> Change credentials</button>
+    </div>
+    {admin&&<>
+      <div className="team-heading">
+        <div><h2>Team access</h2><p>Assign a role to control what each person can do.</p></div>
+        <button className="secondary" onClick={()=>{setError("");setCreating(true)}}><KeyRound size={17}/> Create role</button>
+        <button className="primary" onClick={()=>open({})}><UserPlus size={18}/> Add user</button>
+      </div>
+      <details className="role-list">
+        <summary>Roles and permissions ({roles.length})</summary>
+        {roles.map(r=><div key={r.id}><strong>{r.name}</strong><span>{r.canResolve?"Update feedback":"View feedback"} · {r.canManageLocations?"Manage locations":"View locations"}{r.id==="admin"?" · Manage team":""}</span></div>)}
+      </details>
+      {creating&&<Modal onClose={()=>{if(!busy)setCreating(false)}}>
+        <p className="eyebrow">Team access</p><h2>Create role</h2>
+        <form className="account-form role-form" onSubmit={createRole}>
+          <label>Role name<input name="name" required maxLength={60} placeholder="e.g. Front desk"/></label>
+          <p>All roles can view feedback, guest contact details, analytics and locations. Only administrators manage users and roles.</p>
+          <label className="permission"><input type="checkbox" name="resolve"/> Update and resolve feedback</label>
+          <label className="permission"><input type="checkbox" name="locations"/> Add and edit locations</label>
+          {error&&<p className="field-error" role="alert">{error}</p>}
+          <button className="primary" disabled={busy}>{busy?"Creating…":"Create role"}</button>
+        </form>
+      </Modal>}
+      <div className="table-wrap"><table className="data-table">
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th><th>Actions</th></tr></thead>
+        <tbody>{users.map(u=><tr key={u.id}>
+          <td><strong>{u.name}</strong>{u.id===current.id?" (you)":""}</td>
+          <td>{u.email}</td><td>{roles.find(r=>r.id===u.role)?.name||u.role}</td>
+          <td><span className={u.active?"status active-status":"status"}>{u.active?"Active":"Inactive"}</span></td>
+          <td><button className="text-button" aria-label={"Edit "+u.name} onClick={()=>open(u)}><Pencil size={15}/> Edit</button></td>
+        </tr>)}</tbody>
+      </table></div>
+    </>}
+    {editing&&<Modal onClose={()=>{if(!busy)setEditing(null)}}>
+      <p className="eyebrow">{self?"My account":"Team access"}</p>
+      <h2>{adding?"Add user":self?"Change credentials":"Edit user"}</h2>
+      <form className="modal-form account-form" onSubmit={save}>
+        <label>Full name<input required name="name" maxLength={100} defaultValue={editing.name}/></label>
+        <label>Login email<input type="email" required name="email" maxLength={254} defaultValue={editing.email}/></label>
+        {!self&&<label>Role<select required name="role" defaultValue={editing.role||"manager"}>
+          {roles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+        </select></label>}
+        <label>{adding?"Initial password":"New password"}<input name="password" required={adding} type="password" minLength={12} maxLength={256} autoComplete="new-password" placeholder="At least 12 characters"/></label>
+        {!adding&&<small>Leave both new password fields blank to keep the existing password.</small>}
+        <label>Confirm {adding?"initial":"new"} password<input name="confirm" type="password" required={adding} autoComplete="new-password"/></label>
+        <label>Your current password<input name="currentPassword" type="password" required autoComplete="current-password" placeholder="Verify your own identity"/></label>
+        {error&&<p role="alert" className="field-error">{error}</p>}
+        <button className="primary" disabled={busy}>{busy?"Saving…":adding?"Add user":"Save changes"}</button>
+      </form>
+    </Modal>}
+  </section>
 }

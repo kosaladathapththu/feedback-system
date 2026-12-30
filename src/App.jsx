@@ -1,25 +1,18 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+﻿import { Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
-import { isFirebaseConfigured } from "./firebase/config";
-import DashboardPage from "./pages/DashboardPage";
+import {lazy,Suspense} from "react"; import LoadingState from "./components/LoadingState"; const DashboardPage=lazy(()=>import("./pages/DashboardPage"));
 import FeedbackPage from "./pages/FeedbackPage";
 import LoginPage from "./pages/LoginPage";
 import TrackFeedbackPage from "./pages/TrackFeedbackPage";
 export default function App() {
   return (
-    <Routes>
+    <Suspense fallback={<LoadingState/>}><Routes>
       <Route path="/f/:code" element={<FeedbackPage />} />
       <Route path="/track" element={<TrackFeedbackPage />} />
       <Route path="/track/:reference" element={<TrackFeedbackPage />} />
       <Route
         path="/login"
-        element={
-          isFirebaseConfigured ? (
-            <LoginPage />
-          ) : (
-            <Navigate to="/manage" replace />
-          )
-        }
+        element={<LoginPage />}
       />
       <Route
         path="/manage/*"
@@ -30,6 +23,7 @@ export default function App() {
         }
       />
       <Route path="*" element={<Navigate to="/manage" replace />} />
-    </Routes>
+    </Routes></Suspense>
   );
 }
+
