@@ -1055,10 +1055,10 @@ function Team({current,users,setUsers,notify}){
         {!self&&<label>Role<select required name="role" defaultValue={editing.role||"manager"}>
           {roles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
         </select></label>}
-        <label>{adding?"Initial password":"New password"}<input name="password" required={adding} type="password" minLength={12} maxLength={256} autoComplete="new-password" placeholder="At least 12 characters"/></label>
+        <label>{adding?"Initial password":"New password"}<input name="password" required={adding} type="password" minLength={8} maxLength={256} autoComplete="new-password" placeholder="At least 8 characters"/></label>
         {!adding&&<small>Leave both new password fields blank to keep the existing password.</small>}
         <label>Confirm {adding?"initial":"new"} password<input name="confirm" type="password" required={adding} autoComplete="new-password"/></label>
-        <label>Your current password<input name="currentPassword" type="password" required autoComplete="current-password" placeholder="Verify your own identity"/></label>
+        {!adding&&<label>Your current password<input name="currentPassword" type="password" required autoComplete="current-password" placeholder="Verify your own identity"/></label>}
         {error&&<p role="alert" className="field-error">{error}</p>}
         <button className="primary" disabled={busy}>{busy?"Saving…":adding?"Add user":"Save changes"}</button>
       </form>

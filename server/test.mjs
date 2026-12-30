@@ -1,4 +1,4 @@
-﻿import {strict as assert} from 'node:assert'
+import {strict as assert} from 'node:assert'
 import mysql from 'mysql2/promise'
 import {createApp} from './http.mjs'
 import {host,port} from './db.mjs'
@@ -35,18 +35,22 @@ try{
  await call('feedback',{},401)
  assert.equal((await call('track',{reference:ref})).resolutionNote,'Complete')
  await call('login',{email,password})
- const account={name:'Test manager',email:'m'+email,password:tag,role:'manager',currentPassword:password}
+ const account={name:'Test manager',email:'m'+email,password:tag.slice(0,8),role:'manager'}
+ await call('add',{...account,password:tag.slice(0,7)},400)
  await call('add',account)
+ await call('login',{email:account.email,password:account.password})
+ await call('add',account,403)
+ await call('login',{email,password})
  await call('add',account,409)
  const manager=(await call('users')).find(u=>u.email===account.email)
- await call('credentials',{...account,id:manager.id,email:'n'+email,password:''})
- await call('login',{email:'n'+email,password:tag})
- await call('add',{...account,currentPassword:tag},403)
- const change={...account,id:manager.id,currentPassword:tag,password:password,email:'n'+email}
+ await call('credentials',{...account,currentPassword:password,id:manager.id,email:'n'+email,password:''})
+ await call('login',{email:'n'+email,password:account.password})
+ await call('add',{...account,currentPassword:account.password},403)
+ const change={...account,id:manager.id,currentPassword:account.password,password:password,email:'n'+email}
  await call('credentials',{...change,currentPassword:'wrong'},403)
  await call('credentials',change)
  await call('logout')
- await call('login',{email:change.email,password:tag},401)
+ await call('login',{email:change.email,password:account.password},401)
  await call('login',{email:change.email,password})
  assert.equal((await call('session')).role,'manager')
  await call('createRole',{name:tag},403)

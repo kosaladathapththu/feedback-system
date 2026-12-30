@@ -1,4 +1,4 @@
-﻿import {randomBytes,timingSafeEqual} from 'node:crypto'
+import {randomBytes,timingSafeEqual} from 'node:crypto'
 import {query,hash} from './db.mjs'
 import {categoriesByZone,getRatingBand,validateDetails} from '../src/utils/feedback.js'
 const sessions=new Map(), hits=new Map()
@@ -79,13 +79,15 @@ async function handle(req,res){
    const adding=action==='add'
    const self=!adding && Number(b.id)===user.id
    check(self||user.role==='admin','Administrator access required.',403)
-   const proof=hash(field(b.currentPassword,256),record.passwordHash.split(':')[0])
-   check(timingSafeEqual(Buffer.from(proof),Buffer.from(record.passwordHash)),'Your current password is incorrect.',403)
+   if(!adding){
+     const proof=hash(field(b.currentPassword,256),record.passwordHash.split(':')[0])
+     check(timingSafeEqual(Buffer.from(proof),Buffer.from(record.passwordHash)),'Your current password is incorrect.',403)
+   }
    const name=field(b.name,100),email=field(b.email,254)
    check(name && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),'Enter a name and valid email.')
    const password=field(b.password??'',256)
    check(!b.password||password===b.password,'Remove leading or trailing spaces from the new password.')
-   check((!adding&&!password)||password.length>=12,'Use at least 12 characters.')
+   check((!adding&&!password)||password.length>=8,'Use at least 8 characters.')
    const role=self?user.role:b.role
    check(typeof role==='string' && (await query('SELECT id FROM staff_roles WHERE id=?',[role]))[0]?.id===role,'Select an existing role.')
    if(adding){
