@@ -104,3 +104,18 @@ button:disabled{cursor:not-allowed}
 .role-form .permission{display:flex;align-items:center;gap:12px;padding:14px;background:#eff6f1;border-radius:12px;cursor:pointer}
 .role-form .permission input{min-height:0;width:19px;height:19px;margin:0;accent-color:#174439}
 .role-form p{font-size:14px;line-height:1.6}
+.guest-lookup{width:min(100%,480px);min-width:0}
+.lookup-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:36px}
+.lookup-icon{display:grid;place-items:center;width:56px;height:56px;background:#e5f0e8;color:var(--pine);border-radius:18px}
+.entry .staff-link{margin:0;padding:12px 20px;border:1.5px solid #31675b;border-radius:100px;background:#fffefa;min-height:48px}
+.entry .staff-link:hover{background:#e6f0ea;text-decoration:none;transform:translateY(-1px)}
+.guest-lookup>h2{font-size:clamp(36px,3.3vw,52px);text-wrap:balance}
+.guest-lookup>h2+p{line-height:1.65;margin-bottom:30px}
+.guest-lookup form{width:100%}
+.guest-lookup input{height:58px;letter-spacing:.05em;font-weight:600}
+.guest-lookup input:focus{border-color:var(--sea);outline:3px solid #16735d24}
+.guest-lookup small{display:block;margin-top:9px;color:#52685f}
+.guest-lookup .primary{min-height:62px;font-size:18px;font-weight:800;box-shadow:0 9px 19px #0d423626}
+.guest-lookup .status-result h2{font-size:21px;letter-spacing:-.02em;line-height:1.35;margin:6px 0}
+.guest-lookup .status-result{overflow-wrap:anywhere}
+@media(max-width:800px){.welcome .property h1{font-size:32px}.welcome .property{gap:20px}.welcome .entry{padding:26px 6%}.lookup-top{margin-bottom:22px}.lookup-icon{width:46px;height:46px}.guest-lookup>h2+p{margin-bottom:20px}}

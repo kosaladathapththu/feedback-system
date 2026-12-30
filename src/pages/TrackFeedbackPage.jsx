@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
+  KeyRound,
   CheckCircle2,
   Clock3,
   MapPin,
   Search,
   Send,
 } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
-import Brand from "../components/Brand";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
 import { getFeedbackStatus } from "../services/feedbackService";
 
 const statusCopy = {
@@ -52,6 +52,7 @@ export default function TrackFeedbackPage() {
     setFeedback(null);
     try {
       const result = await getFeedbackStatus(reference);
+      initialLookupComplete.current=true;
       setFeedback(result);
       navigate(`/track/${result.feedbackId}`, { replace: true });
     } catch (issue) {
@@ -85,35 +86,30 @@ export default function TrackFeedbackPage() {
   );
 
   return (
-    <main className="guest-page track-page">
-      <header className="guest-header">
-        <Brand />
-        <span>Feedback status</span>
-      </header>
-      <section className="track-card">
-        <button className="track-back" type="button" onClick={() => navigate(-1)}>
-          <ArrowLeft size={16} /> Back
-        </button>
-        <p className="eyebrow">Guest care</p>
-        <h1>Track your feedback</h1>
-        <p className="track-intro">
-          Enter the reference number from your confirmation to see the latest update.
-        </p>
-        <form className="track-search" onSubmit={lookUp}>
-          <input
+    <div className="guest-lookup">
+      <div className="lookup-top">
+        <span className="lookup-icon"><Search size={25}/></span>
+        <Link className="staff-link" to="/staff/login"><KeyRound size={17}/> Staff login</Link>
+      </div>
+      <p className="eyebrow">Guest care</p>
+      <h2>Track your feedback</h2>
+      <p>Enter the reference from your confirmation to see your status and any replies from our team.</p>
+      <form onSubmit={lookUp}>
+          <label htmlFor="reference">Feedback reference</label>
+          <input id="reference" required maxLength={40} aria-describedby="reference-hint"
             aria-label="Feedback reference number"
             value={reference}
-            onChange={(event) => setReference(event.target.value.toUpperCase())}
+            onChange={(event) => {setReference(event.target.value.toUpperCase());setError("");setFeedback(null)}}
             placeholder="FB-A6C912BF8043D712"
             autoComplete="off"
             spellCheck="false"
           />
+          <small id="reference-hint">You can leave out the FB- prefix.</small>
           <button className="primary" disabled={loading}>
-            <Search size={17} /> {loading ? "Checking..." : "Check status"}
+            <Search size={21} /> {loading ? "Checking…" : "Track feedback"}
           </button>
         </form>
-        <p className="track-id-hint">Enter the reference shown after submitting, with or without “FB-”.</p>
-        {error && <p className="track-error">{error}</p>}
+        {error && <p role="alert" className="track-error">{error}</p>}
         {feedback && (
           <div className={`status-result ${feedback.status || "open"}`}>
             <span className="status-result-icon"><StatusIcon /></span>
@@ -144,7 +140,6 @@ export default function TrackFeedbackPage() {
             )}
           </div>
         )}
-      </section>
-    </main>
+    </div>
   );
 }
