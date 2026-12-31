@@ -892,12 +892,50 @@ function CaseModal({ item, onClose, onSave }) {
     </Modal>
   );
 }
+function drawFeedbackSign(canvas, qr, location, url) {
+  const ctx = canvas.getContext("2d");
+  const pine = "#123e36";
+  const white = "#ffffff";
+  function line(text, y, size, weight = 400, color = pine) {
+    ctx.font = `${weight} ${size}px Arial, sans-serif`;
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.fillText(text, 720, y, 1320);
+  }
+  const floor = String(location.floor || "").trim();
+  const level = /^\d+$/.test(floor) ? `Floor ${floor}` :
+    floor === "Ground" ? "Ground floor" : floor === "Roof" ? "Rooftop" : floor;
+  const zone = zoneLabels[location.zone] || location.zone;
+  const details = [location.name.toLowerCase().includes(zone.toLowerCase()) ? "" : zone,
+    level, location.code].filter(Boolean).join("   •   ");
+
+  ctx.fillStyle = white;
+  ctx.fillRect(0, 0, 1440, 1920);
+  ctx.fillStyle = pine;
+  ctx.fillRect(0, 0, 1440, 320);
+  line("SUPUN ARCADE", 105, 53, 700, "#e8cb8e");
+  line("Scan to give feedback", 245, 108, 700, white);
+  line(location.name, 452, 86, 700);
+  line(details, 540, 48);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(qr, 208, 575, 1024, 1024);
+  line("Point your phone camera at the QR code.", 1650, 56, 700);
+  line("Tap the link to tell us about your visit.", 1730, 52);
+  ctx.fillStyle = "#edf5f1";
+  ctx.fillRect(0, 1780, 1440, 140);
+  line(url, 1868, 46, 700);
+}
+
 function LocationModal({ value, onClose, onChange, onSave }) {
   const qrCanvas = useRef(null);
+  const signCanvas = useRef(null);
   const url = `${window.location.origin}/f/${value.code}`;
+  useEffect(() => {
+    if (value.showQr) drawFeedbackSign(signCanvas.current, qrCanvas.current, value, url);
+  }, [value, url]);
   function downloadQr() {
     const link = document.createElement("a");
-    link.href = qrCanvas.current.toDataURL("image/png");
+    link.href = signCanvas.current.toDataURL("image/png");
     link.download = `feedback-${value.code}.png`;
     link.click();
   }
@@ -905,20 +943,26 @@ function LocationModal({ value, onClose, onChange, onSave }) {
     return (
       <Modal onClose={onClose}>
         <p className="eyebrow">Location QR code</p>
-        <h2>{value.name}</h2>
-        <div className="qr">
+        <div hidden>
           <QRCodeCanvas
             ref={qrCanvas}
             value={url}
             size={1024}
             marginSize={4}
-            style={{ width: 220, maxWidth: "100%", height: "auto" }}
           />
         </div>
-        <p className="muted">{url}</p>
+        <canvas
+          ref={signCanvas}
+          width={1440}
+          height={1920}
+          style={{ display: "block", width: "min(100%, 45vh)", margin: "16px auto" }}
+          aria-label={`Scan to give feedback for ${value.name}, ${value.code}, ${value.floor || ""}`}
+          role="img"
+        />
+        <p className="muted" style={{ overflowWrap: "anywhere" }}>{url}</p>
         <button type="button" className="primary" onClick={downloadQr}>
           <Download size={18} />
-          Download QR code (PNG)
+          Download QR sign (PNG)
         </button>
       </Modal>
     );
