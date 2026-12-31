@@ -1,3 +1,4 @@
 ﻿import {createApp} from './http.mjs'
 const port=Number(process.env.PORT||4173)
-createApp().listen(port,'127.0.0.1',()=>console.log('Supun Arcade running at http://127.0.0.1:'+port))
+const host=process.env.HOST || '127.0.0.1'
+createApp().listen(port,host,()=>console.log('Supun Arcade listening on '+host+':'+port))

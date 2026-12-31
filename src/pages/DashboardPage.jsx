@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bath,
   BadgeCheck,
@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardList,
   DoorOpen,
+  Download,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -27,7 +28,7 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { QRCodeCanvas } from "qrcode.react";
 import {
   Bar,
   BarChart,
@@ -892,16 +893,33 @@ function CaseModal({ item, onClose, onSave }) {
   );
 }
 function LocationModal({ value, onClose, onChange, onSave }) {
+  const qrCanvas = useRef(null);
   const url = `${window.location.origin}/f/${value.code}`;
+  function downloadQr() {
+    const link = document.createElement("a");
+    link.href = qrCanvas.current.toDataURL("image/png");
+    link.download = `feedback-${value.code}.png`;
+    link.click();
+  }
   if (value.showQr)
     return (
       <Modal onClose={onClose}>
         <p className="eyebrow">Location QR code</p>
         <h2>{value.name}</h2>
         <div className="qr">
-          <QRCodeSVG value={url} size={220} />
+          <QRCodeCanvas
+            ref={qrCanvas}
+            value={url}
+            size={1024}
+            marginSize={4}
+            style={{ width: 220, maxWidth: "100%", height: "auto" }}
+          />
         </div>
         <p className="muted">{url}</p>
+        <button type="button" className="primary" onClick={downloadQr}>
+          <Download size={18} />
+          Download QR code (PNG)
+        </button>
       </Modal>
     );
   return (
